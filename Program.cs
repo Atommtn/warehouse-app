@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WarehouseApp.Data;
 using WarehouseApp.Services;
+using WarehouseApp.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +44,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStaticFiles();
 app.UseRouting();
 app.MapBlazorHub();
+app.MapOpsApi(); // read-only API for دستیار سامی (off unless OPS_API_KEY is set)
 app.MapFallbackToPage("/_Host");
 
 app.Run();
