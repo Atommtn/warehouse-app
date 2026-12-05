@@ -23,11 +23,11 @@
         <h3>@(editId.HasValue ? "ویرایش کاربر" : "کاربر جدید")</h3>
         <div class="form-grid">
             <div class="form-group">
-                <label>نام کاربری *</label>
+                <label>نام کاربری <span class="req">*</span></label>
                 <input @bind="fUsername" class="form-input" />
             </div>
             <div class="form-group">
-                <label>نام کامل *</label>
+                <label>نام کامل <span class="req">*</span></label>
                 <input @bind="fFullName" class="form-input" />
             </div>
             <div class="form-group">
@@ -35,7 +35,7 @@
                 <input @bind="fPassword" type="password" class="form-input" />
             </div>
             <div class="form-group">
-                <label>نقش *</label>
+                <label>نقش <span class="req">*</span></label>
                 <select @bind="fRole" class="form-input">
                     <option value="@UserRole.Admin">مدیر ارشد</option>
                     <option value="@UserRole.Manager">مدیر انبار</option>
@@ -73,11 +73,11 @@
                     <td>@u.FullName</td>
                     <td><span class="role-badge role-@u.Role.ToString().ToLower()">@RoleLabel(u.Role)</span></td>
                     <td><span class="status-badge @(u.IsActive?"ok":"danger")">@(u.IsActive?"فعال":"غیرفعال")</span></td>
-                    <td>@u.CreatedAt.ToString("yyyy/MM/dd")</td>
+                    <td>@u.CreatedAt.ToShamsi()</td>
                     <td>
                         @if (u.Id != Auth.CurrentUser?.Id)
                         {
-                            <button class="btn-icon" @onclick="()=>Edit(u)">✏️</button>
+                            <button class="btn-icon" title="ویرایش" aria-label="ویرایش" @onclick="()=>Edit(u)">✏️</button>
                         }
                     </td>
                 </tr>

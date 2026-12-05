@@ -80,7 +80,7 @@ else
                     <tr>
                         <td><code>@a.MaterialCode</code></td>
                         <td><strong>@a.MaterialName</strong></td>
-                        <td>@a.CurrentStock.ToString("N2") @a.Unit</td>
+                        <td>@UnitSet.N(a.CurrentStock) @a.Unit</td>
                         @if (Auth.CanViewPrice)
                         {
                             <td>@a.LastPrice.ToString("N0") ﷼</td>
@@ -151,7 +151,7 @@ else
                                                 <tr>
                                                     <td>@(i + 1)</td>
                                                     <td>@h.EntryDate.ToShamsi()</td>
-                                                    <td>@h.Quantity.ToString("N2") @a.Unit</td>
+                                                    <td>@UnitSet.N(h.Quantity) @a.Unit</td>
                                                     @if (Auth.CanViewPrice)
                                                     {
                                                         <td>@h.Price.ToString("N0") ﷼</td>
@@ -172,7 +172,7 @@ else
                                                                 </span>
                                                             }
                                                         </td>
-                                                        <td>@if(editPriceEntryId==h.EntryId){<div class="inline-form"><MoneyInput @bind-Value="editPrice" /><button class="btn btn-primary btn-sm" @onclick="()=>SavePrice(h.EntryId)">ذخیره</button></div>}else{<button class="btn-icon" @onclick="()=>StartPriceEdit(h)">✏️</button>}</td>
+                                                        <td>@if(editPriceEntryId==h.EntryId){<div class="inline-form"><MoneyInput @bind-Value="editPrice" /><button class="btn btn-primary btn-sm" @onclick="()=>SavePrice(h.EntryId)">ذخیره</button></div>}else{<button class="btn-icon" title="ویرایش" aria-label="ویرایش" @onclick="()=>StartPriceEdit(h)">✏️</button>}</td>
                                                     }
                                                 </tr>
                                             }

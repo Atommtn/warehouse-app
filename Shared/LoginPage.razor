@@ -9,24 +9,24 @@
             <p>سیستم مدیریت مواد اولیه</p>
         </div>
 
-        <div class="login-form">
+        <form class="login-form" @onsubmit="DoLogin" @onsubmit:preventDefault>
             @if (!string.IsNullOrEmpty(errorMsg))
             {
-                <div class="alert alert-error">@errorMsg</div>
+                <div class="alert alert-error" role="alert">@errorMsg</div>
             }
             <div class="form-group">
-                <label>نام کاربری</label>
-                <input @bind="username" @bind:event="oninput" class="form-input" placeholder="نام کاربری" />
+                <label for="login-user">نام کاربری</label>
+                <input id="login-user" @bind="username" @bind:event="oninput" class="form-input" autocomplete="username"
+                       autocapitalize="off" spellcheck="false" dir="ltr" autofocus />
             </div>
             <div class="form-group">
-                <label>رمز عبور</label>
-                <input @bind="password" @bind:event="oninput" type="password" class="form-input" placeholder="رمز عبور" 
-                       @onkeydown="HandleKeyDown" />
+                <label for="login-pass">رمز عبور</label>
+                <input id="login-pass" @bind="password" @bind:event="oninput" type="password" class="form-input" autocomplete="current-password" dir="ltr" />
             </div>
-            <button class="btn btn-primary btn-full @(loading ? "loading" : "")" @onclick="DoLogin" disabled="@loading">
+            <button type="submit" class="btn btn-primary btn-full" disabled="@loading">
                 @(loading ? "در حال ورود..." : "ورود به سیستم")
             </button>
-        </div>
+        </form>
 
     </div>
 </div>
@@ -37,15 +37,13 @@
 
     async Task DoLogin()
     {
+        if (loading) return;
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password)) { errorMsg = "نام کاربری و رمز عبور را وارد کنید"; return; }
         loading = true; errorMsg = "";
         StateHasChanged();
-        var ok = await Auth.LoginAsync(username, password);
+        var ok = await Auth.LoginAsync(username.Trim(), password);
         if (!ok) errorMsg = "نام کاربری یا رمز عبور اشتباه است";
         loading = false;
     }
 
-    async Task HandleKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter") await DoLogin();
-    }
 }

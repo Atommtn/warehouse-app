@@ -67,3 +67,9 @@ window.printHtml = (html) => {
         setTimeout(() => frame.remove(), 1000);
     }, 300);
 };
+
+// Keeps the active page tab visible when the tab row scrolls (narrow screens).
+window.revealActiveTab = () => {
+    const el = document.querySelector('.page-tab.active');
+    if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+};

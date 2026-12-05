@@ -6,7 +6,7 @@
 
 <div class="page-header">
     <h2>🔔 هشدارهای انبار</h2>
-    <button class="btn btn-secondary" @onclick="Reload">🔄</button>
+    <button class="btn btn-secondary" @onclick="Reload" title="بروزرسانی">🔄 بروزرسانی</button>
 </div>
 
 @if (Auth.IsAdmin)
@@ -30,7 +30,7 @@
             <div class="info-banner">
                 راهنمای کدها: <strong>L</strong> موجودی کم، <strong>E</strong> در آستانه‌ی انقضا (۷ روز)، <strong>X</strong> منقضی‌شده؛ عدد بعد از حرف تعداد کالاهاست و بعد کد کالاها.
                 در پیامک فوری <code>01014=0.5/2</code> یعنی موجودی ۰٫۵ و حد هشدار ۲ (به واحد موجودی).<br/>
-                پیش‌نمایش پیامک امروز: <code style="white-space:pre-wrap;display:inline-block;vertical-align:top">@smsSettings.Compose(preview)</code>
+                پیش‌نمایش پیامک امروز: <span class="sms-preview">@smsSettings.Compose(preview)</span>
             </div>
             @if (!string.IsNullOrEmpty(smsMessage)) { <div class="alert @(smsOk ? "alert-success" : "alert-error")">@smsMessage</div> }
             <div class="form-actions">

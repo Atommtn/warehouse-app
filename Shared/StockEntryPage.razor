@@ -9,29 +9,29 @@
 {
     <div class="form-card">
         <div class="form-grid">
-            <div class="form-group"><label>انبار مقصد *</label><select @bind="warehouseId" class="form-input"><option value="0">انتخاب کنید...</option>@foreach(var w in warehouses){<option value="@w.Id">@w.Name</option>}</select></div>
+            <div class="form-group"><label>انبار مقصد <span class="req">*</span></label><select @bind="warehouseId" class="form-input"><option value="0">انتخاب کنید...</option>@foreach(var w in warehouses){<option value="@w.Id">@w.Name</option>}</select></div>
             <div class="form-group">
-                <label>ماده اولیه *</label>
+                <label>ماده اولیه <span class="req">*</span></label>
                 <MaterialPicker Materials="materials" SelectedId="selId" SelectedIdChanged="OnMaterialChange" Detail="@(m => m.StockUnitName)" />
             </div>
             <div class="form-group">
-                <label>مقدار *</label>
+                <label>مقدار <span class="req">*</span></label>
                 <input @bind="qty" type="number" step="any" min="0" class="form-input" />
             </div>
-            <div class="form-group"><label>واحد *</label><select class="form-input" @bind="selectedUnit" disabled="@(units == null)">@if(units != null){@foreach(var u in units.Choices){<option value="@u">@u</option>}}</select></div>
+            <div class="form-group"><label>واحد <span class="req">*</span></label><select class="form-input" @bind="selectedUnit" disabled="@(units == null)">@if(units != null){@foreach(var u in units.Choices){<option value="@u">@u</option>}}</select></div>
             @if (Auth.CanViewPrice)
             {
                 <div class="form-group">
-                    <label>مبلغ کل فاکتور (ریال) *</label>
+                    <label>مبلغ کل فاکتور (ریال) <span class="req">*</span></label>
                     <MoneyInput @bind-Value="total" Live="true" />
                 </div>
             }
             <div class="form-group">
-                <label>تاریخ ورود *</label>
+                <label>تاریخ ورود <span class="req">*</span></label>
                 <PersianDatePicker Value="@entryDate" ValueChanged="@(d => entryDate = d)" Placeholder="1403/01/15" />
             </div>
             <div class="form-group">
-                <label>تاریخ انقضا *</label>
+                <label>تاریخ انقضا <span class="req">*</span></label>
                 <PersianDatePicker Value="@expiryDate" ValueChanged="@(d => expiryDate = d)" Placeholder="1403/07/15" />
             </div>
             <div class="form-group">
@@ -74,23 +74,23 @@ else
                 <input value="[@(editEntry!.Material?.Code)] @(editEntry!.Material?.Name)" class="form-input" disabled />
             </div>
             <div class="form-group">
-                <label>مقدار *</label>
+                <label>مقدار <span class="req">*</span></label>
                 <input @bind="eQty" type="number" step="any" min="0" class="form-input" />
             </div>
             <div class="form-group"><label>واحد</label><select class="form-input" @bind="eUnit">@if(editUnits != null){@foreach(var u in editUnits.Choices){<option value="@u">@u</option>}}</select></div>
             @if (Auth.CanViewPrice)
             {
                 <div class="form-group">
-                    <label>مبلغ کل (ریال) *</label>
+                    <label>مبلغ کل (ریال) <span class="req">*</span></label>
                     <MoneyInput @bind-Value="eTotal" Live="true" />
                 </div>
             }
             <div class="form-group">
-                <label>تاریخ ورود *</label>
+                <label>تاریخ ورود <span class="req">*</span></label>
                 <PersianDatePicker Value="@eEntryDate" ValueChanged="@(d => eEntryDate = d)" Placeholder="1403/01/15" />
             </div>
             <div class="form-group">
-                <label>تاریخ انقضا *</label>
+                <label>تاریخ انقضا <span class="req">*</span></label>
                 <PersianDatePicker Value="@eExpiryDate" ValueChanged="@(d => eExpiryDate = d)" Placeholder="1403/07/15" />
             </div>
             <div class="form-group">
@@ -156,6 +156,7 @@ else
                         }
                     </tr>
                 }
+                @if (!filteredEntries.Any()) { <tr class="empty-row"><td colspan="20">ورودی‌ای با این فیلتر پیدا نشد.</td></tr> }
             </tbody>
         </table>
     </div>

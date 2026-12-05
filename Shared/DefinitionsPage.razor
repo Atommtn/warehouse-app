@@ -1,6 +1,7 @@
 @using WarehouseApp.Services
 @using WarehouseApp.Models
 @inject WarehouseService Warehouse
+@inject IJSRuntime JS
 @inject AuthService Auth
 
 <div class="page-header">
@@ -36,7 +37,7 @@
                     <span>@u.Name</span>
                     @if (Auth.IsAdmin)
                     {
-                        <button class="chip-del" @onclick="()=>DeleteUnit(u.Id)">×</button>
+                        <button class="chip-del" title="حذف" aria-label="حذف" @onclick="()=>DeleteUnit(u)">×</button>
                     }
                 </div>
             }
@@ -65,10 +66,10 @@ else if (tab == "groups")
             {
                 <div class="def-chip">
                     @if(editGroupId==g.Id){<input class="form-input" @bind="editGroupName" /><button class="btn btn-primary btn-sm" @onclick="SaveGroupEdit">ذخیره</button>}
-                    else {<span>@g.Name</span> @if(Auth.IsManager){<button class="btn-icon" @onclick="()=>StartGroupEdit(g)">✏️</button>}}
+                    else {<span>@g.Name</span> @if(Auth.IsManager){<button class="btn-icon" title="ویرایش" aria-label="ویرایش" @onclick="()=>StartGroupEdit(g)">✏️</button>}}
                     @if (Auth.IsAdmin && editGroupId!=g.Id)
                     {
-                        <button class="chip-del" @onclick="()=>DeleteGroup(g.Id)">×</button>
+                        <button class="chip-del" title="حذف" aria-label="حذف" @onclick="()=>DeleteGroup(g)">×</button>
                     }
                 </div>
             }
@@ -86,7 +87,7 @@ else if (tab == "suppliers")
         {
             <div class="form-card">
                 <div class="form-grid">
-                    <div class="form-group"><label>نام شرکت *</label><input @bind="fSupName" class="form-input" /></div>
+                    <div class="form-group"><label>نام شرکت <span class="req">*</span></label><input @bind="fSupName" class="form-input" /></div>
                     <div class="form-group"><label>نام نماینده</label><input @bind="fSupContact" class="form-input" /></div>
                     <div class="form-group"><label>تلفن</label><input @bind="fSupPhone" class="form-input" /></div>
                     <div class="form-group"><label>ایمیل</label><input @bind="fSupEmail" class="form-input" /></div>
@@ -114,12 +115,13 @@ else if (tab == "suppliers")
                             @if (Auth.IsManager)
                             {
                                 <td>
-                                    <button class="btn-icon" @onclick="()=>EditSupplier(s)">✏️</button>
-                                    <button class="btn-icon" @onclick="()=>DeleteSupplier(s.Id)">🗑️</button>
+                                    <button class="btn-icon" title="ویرایش" aria-label="ویرایش" @onclick="()=>EditSupplier(s)">✏️</button>
+                                    <button class="btn-icon delete" title="حذف" aria-label="حذف" @onclick="()=>DeleteSupplier(s)">🗑️</button>
                                 </td>
                             }
                         </tr>
                     }
+                    @if (!FilteredSuppliers.Any()) { <tr class="empty-row"><td colspan="20">تأمین‌کننده‌ای پیدا نشد.</td></tr> }
                 </tbody>
             </table>
         </div>
@@ -162,7 +164,7 @@ else if (tab == "suppliers")
         await Warehouse.AddUnitAsync(new Unit { Name = newUnitName.Trim() });
         newUnitName = ""; showUnitForm = false; units = await Warehouse.GetUnitsAsync();
     }
-    async Task DeleteUnit(int id) { await Warehouse.DeleteUnitAsync(id); units = await Warehouse.GetUnitsAsync(); }
+    async Task DeleteUnit(Unit u) { if (!await JS.InvokeAsync<bool>("confirm", $"واحد «{u.Name}» حذف شود؟")) return; await Warehouse.DeleteUnitAsync(u.Id); units = await Warehouse.GetUnitsAsync(); }
 
     async Task AddGroup()
     {
@@ -171,7 +173,7 @@ else if (tab == "suppliers")
         await Warehouse.AddGroupAsync(new MaterialGroup { Name = newGroupName.Trim() });
         newGroupName = ""; showGroupForm = false; groups = await Warehouse.GetGroupsAsync();
     }
-    async Task DeleteGroup(int id) { await Warehouse.DeleteGroupAsync(id); groups = await Warehouse.GetGroupsAsync(); }
+    async Task DeleteGroup(MaterialGroup g) { if (!await JS.InvokeAsync<bool>("confirm", $"گروه «{g.Name}» حذف شود؟")) return; await Warehouse.DeleteGroupAsync(g.Id); groups = await Warehouse.GetGroupsAsync(); }
     void StartGroupEdit(MaterialGroup g){editGroupId=g.Id;editGroupName=g.Name;}
     async Task SaveGroupEdit(){var g=groups.First(x=>x.Id==editGroupId);g.Name=editGroupName.Trim();await Warehouse.UpdateGroupAsync(g);editGroupId=null;groups=await Warehouse.GetGroupsAsync();}
 
@@ -190,5 +192,5 @@ else if (tab == "suppliers")
         else await Warehouse.AddSupplierAsync(new Supplier { Name=fSupName, ContactPerson=fSupContact, Phone=fSupPhone, Email=fSupEmail, Address=fSupAddress });
         showSupForm=false; suppliers=await Warehouse.GetSuppliersAsync();
     }
-    async Task DeleteSupplier(int id) { await Warehouse.DeleteSupplierAsync(id); suppliers=await Warehouse.GetSuppliersAsync(); }
+    async Task DeleteSupplier(Supplier s) { if (!await JS.InvokeAsync<bool>("confirm", $"تأمین‌کننده «{s.Name}» حذف شود؟")) return; await Warehouse.DeleteSupplierAsync(s.Id); suppliers=await Warehouse.GetSuppliersAsync(); }
 }

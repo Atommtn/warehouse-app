@@ -1,6 +1,7 @@
 @using WarehouseApp.Services
 @using WarehouseApp.Models
 @inject WarehouseService Warehouse
+@inject IJSRuntime JS
 @inject AuthService Auth
 
 <div class="page-header">
@@ -17,8 +18,8 @@
     <div class="form-card">
         <h3>@(editId.HasValue ? "ویرایش ماده" : "ماده جدید")</h3>
         <div class="form-grid">
-            <div class="form-group"><label>کد ماده *</label><input @bind="fCode" class="form-input" placeholder="01000" /></div>
-            <div class="form-group"><label>نام ماده *</label><input @bind="fName" class="form-input" /></div>
+            <div class="form-group"><label>کد ماده <span class="req">*</span></label><input @bind="fCode" class="form-input" placeholder="01000" /></div>
+            <div class="form-group"><label>نام ماده <span class="req">*</span></label><input @bind="fName" class="form-input" /></div>
             <div class="form-group">
                 <label>گروه کالا</label>
                 <input value="@groupSearch" @oninput="OnGroupSearch" class="form-input" placeholder="🔍 جستجوی گروه کالا..." />
@@ -30,7 +31,7 @@
             @if (!editId.HasValue)
             {
             <div class="form-group">
-                <label>واحد موجودی *</label>
+                <label>واحد موجودی <span class="req">*</span></label>
                 <select @bind="fStockUnit" class="form-input">
                     <option value="">انتخاب کنید...</option>
                     @foreach (var u in UnitNames) { <option value="@u">@u</option> }
@@ -38,7 +39,7 @@
                 <small class="form-hint">انبار با این واحد شمرده می‌شود (گونی، کارتن، سطل...)</small>
             </div>
             <div class="form-group">
-                <label>واحد رسپی *</label>
+                <label>واحد رسپی <span class="req">*</span></label>
                 <select @bind="fRecipeUnit" class="form-input">
                     @foreach (var u in UnitNames) { <option value="@u">@u</option> }
                 </select>
@@ -47,7 +48,7 @@
             @if (NeedsRecipeRelation)
             {
             <div class="form-group">
-                <label>هر ۱ @fStockUnit چند @fRecipeUnit است؟ *</label>
+                <label>هر ۱ @fStockUnit چند @fRecipeUnit است؟ <span class="req">*</span></label>
                 <input @bind="fRecipePerStock" type="number" step="any" min="0" class="form-input" placeholder="مثال: ۴۰" />
                 <label class="permission-item"><input type="checkbox" @bind="fApproximate" /><span>تقریبی است (مثلاً وزن کارتن ثابت نیست)</span></label>
             </div>
@@ -115,12 +116,13 @@
                     @if (Auth.IsManager)
                     {
                         <td>
-                            <button class="btn-icon" @onclick="()=>Edit(m)">✏️</button>
-                            <button class="btn-icon" @onclick="()=>Delete(m.Id)">🗑️</button>
+                            <button class="btn-icon" title="ویرایش" aria-label="ویرایش" @onclick="()=>Edit(m)">✏️</button>
+                            <button class="btn-icon delete" title="حذف" aria-label="حذف" @onclick="()=>Delete(m)">🗑️</button>
                         </td>
                     }
                 </tr>
             }
+            @if (!FilteredMaterials.Any()) { <tr class="empty-row"><td colspan="20">کالایی پیدا نشد.</td></tr> }
         </tbody>
     </table>
 </div>
@@ -197,5 +199,5 @@
         showForm=false; materials=await Warehouse.GetMaterialsAsync(); display=await Warehouse.GetStockDisplayAsync();
     }
 
-    async Task Delete(int id) { await Warehouse.DeleteMaterialAsync(id); materials=await Warehouse.GetMaterialsAsync(); }
+    async Task Delete(Material m) { if (!await JS.InvokeAsync<bool>("confirm", $"«{m.Name}» به آرشیو منتقل شود؟")) return; await Warehouse.DeleteMaterialAsync(m.Id); materials=await Warehouse.GetMaterialsAsync(); }
 }

@@ -19,11 +19,11 @@
     <div class="form-card @(form.Id>0?"edit-card":"")">
         <h3>@(form.Id>0 ? "✏️ ویرایش / تجدید ارزیابی اموال" : "ثبت اموال جدید")</h3>
         <div class="form-grid">
-            <div class="form-group"><label>نام اموال *</label><input class="form-input" @bind="form.Name" placeholder="مثال: لیوان کافه، قالب تارت" /></div>
-            <div class="form-group"><label>تعداد *</label><input class="form-input" type="number" step="1" min="0" @bind="form.Quantity" @bind:after="RecalcTotal" /></div>
-            <div class="form-group"><label>فی (ریال) *</label><MoneyInput @bind-Value="form.UnitPrice" @bind-Value:after="RecalcTotal" /></div>
+            <div class="form-group"><label>نام اموال <span class="req">*</span></label><input class="form-input" @bind="form.Name" placeholder="مثال: لیوان کافه، قالب تارت" /></div>
+            <div class="form-group"><label>تعداد <span class="req">*</span></label><input class="form-input" type="number" step="1" min="0" @bind="form.Quantity" @bind:after="RecalcTotal" /></div>
+            <div class="form-group"><label>فی (ریال) <span class="req">*</span></label><MoneyInput @bind-Value="form.UnitPrice" @bind-Value:after="RecalcTotal" /></div>
             <div class="form-group"><label>قیمت کل (ریال)</label><MoneyInput @bind-Value="total" @bind-Value:after="RecalcFromTotal" /><small class="total-hint">تعداد × فی؛ با وارد کردن قیمت کل، فی خودکار محاسبه می‌شود</small></div>
-            <div class="form-group"><label>محل نگهداری *</label><select class="form-input" @bind="form.Location"><option value="">انتخاب کنید...</option>@foreach(var l in locations){<option value="@l">@l</option>}</select></div>
+            <div class="form-group"><label>محل نگهداری <span class="req">*</span></label><select class="form-input" @bind="form.Location"><option value="">انتخاب کنید...</option>@foreach(var l in locations){<option value="@l">@l</option>}</select></div>
             <div class="form-group"><label>تاریخ خرید</label><PersianDatePicker Value="@form.PurchaseDate" ValueChanged="@(d => form.PurchaseDate = d)" /></div>
             <div class="form-group"><label>توضیحات</label><input class="form-input" @bind="form.Notes" /></div>
         </div>
@@ -41,13 +41,13 @@ else if (tab == "out")
             @if (disposal.Id == 0)
             {
                 <div class="form-group"><label>جستجو</label><input class="form-input" @bind="assetSearch" @bind:event="oninput" placeholder="🔍 نام اموال..." /></div>
-                <div class="form-group"><label>اموال *</label><select class="form-input" @bind="disposal.AssetId"><option value="0">انتخاب کنید...</option>@foreach(var a in assets.Where(x=>x.Quantity>0&&(string.IsNullOrWhiteSpace(assetSearch)||x.Name.Contains(assetSearch,StringComparison.OrdinalIgnoreCase)||x.Id==disposal.AssetId))){<option value="@a.Id">@a.Name — @a.Location (موجود: @a.Quantity.ToString("0.###"))</option>}</select></div>
+                <div class="form-group"><label>اموال <span class="req">*</span></label><select class="form-input" @bind="disposal.AssetId"><option value="0">انتخاب کنید...</option>@foreach(var a in assets.Where(x=>x.Quantity>0&&(string.IsNullOrWhiteSpace(assetSearch)||x.Name.Contains(assetSearch,StringComparison.OrdinalIgnoreCase)||x.Id==disposal.AssetId))){<option value="@a.Id">@a.Name — @a.Location (موجود: @a.Quantity.ToString("0.###"))</option>}</select></div>
             }
             else
             {
                 <div class="form-group"><label>اموال</label><input class="form-input" disabled value="@assets.FirstOrDefault(x=>x.Id==disposal.AssetId)?.Name" /></div>
             }
-            <div class="form-group"><label>تعداد خروج *</label><input class="form-input" type="number" step="1" min="0" @bind="disposal.Quantity" /></div>
+            <div class="form-group"><label>تعداد خروج <span class="req">*</span></label><input class="form-input" type="number" step="1" min="0" @bind="disposal.Quantity" /></div>
             <div class="form-group"><label>تاریخ خروج</label><PersianDatePicker Value="@disposal.DisposalDate" ValueChanged="@(d => disposal.DisposalDate = d)" /></div>
             <div class="form-group"><label>علت خروج</label><input class="form-input" @bind="disposal.Reason" placeholder="مثال: شکستگی، خرابی" /></div>
         </div>
@@ -60,7 +60,7 @@ else if (tab == "out")
     <div class="section-title">سوابق خروج اموال</div>
     <div class="table-responsive"><table class="data-table">
         <thead><tr><th>اموال</th><th>محل</th><th>تعداد</th><th>ارزش (به فی فعلی)</th><th>تاریخ</th><th>علت</th><th>ثبت‌کننده</th>@if(Auth.IsManager){<th></th>}</tr></thead>
-        <tbody>@foreach(var d in disposals){<tr><td>@d.Asset?.Name</td><td>@d.Asset?.Location</td><td>@d.Quantity.ToString("0.###")</td><td>@((d.Quantity*(d.Asset?.UnitPrice??0)).ToString("N0")) ﷼</td><td>@d.DisposalDate.ToShamsi()</td><td>@d.Reason</td><td>@d.CreatedByUsername</td>@if(Auth.IsManager){<td><div class="table-actions"><button class="btn-icon" title="ویرایش" @onclick="()=>EditDisposal(d)">✏️</button><button class="btn-icon" title="حذف" @onclick="()=>DeleteDisposal(d)">🗑️</button></div></td>}</tr>}</tbody>
+        <tbody>@foreach(var d in disposals){<tr><td>@d.Asset?.Name</td><td>@d.Asset?.Location</td><td>@d.Quantity.ToString("0.###")</td><td>@((d.Quantity*(d.Asset?.UnitPrice??0)).ToString("N0")) ﷼</td><td>@d.DisposalDate.ToShamsi()</td><td>@d.Reason</td><td>@d.CreatedByUsername</td>@if(Auth.IsManager){<td><div class="table-actions"><button class="btn-icon" title="ویرایش" @onclick="()=>EditDisposal(d)">✏️</button><button class="btn-icon delete" title="حذف" aria-label="حذف" @onclick="()=>DeleteDisposal(d)">🗑️</button></div></td>}</tr>}@if(!disposals.Any()){<tr class="empty-row"><td colspan="8">هنوز خروجی برای اموال ثبت نشده است.</td></tr>}</tbody>
     </table></div>
 }
 else
@@ -77,7 +77,7 @@ else
     </div>
     <div class="table-responsive"><table class="data-table">
         <thead><tr><th>نام</th><th>محل</th><th>تعداد</th><th>فی</th><th>قیمت کل</th><th>تاریخ خرید</th><th>توضیحات</th>@if(Auth.IsManager){<th></th>}</tr></thead>
-        <tbody>@foreach(var a in FilteredAssets){<tr class="@(a.Quantity==0?"row-muted":"")"><td><strong>@a.Name</strong></td><td>@a.Location</td><td>@a.Quantity.ToString("0.###")</td><td>@a.UnitPrice.ToString("N0") ﷼</td><td>@a.TotalPrice.ToString("N0") ﷼</td><td>@a.PurchaseDate.ToShamsi()</td><td>@a.Notes</td>@if(Auth.IsManager){<td><div class="table-actions"><button class="btn-icon" title="ویرایش / تجدید ارزیابی" @onclick="()=>EditAsset(a)">✏️</button><button class="btn-icon" title="حذف" @onclick="()=>DeleteAsset(a)">🗑️</button></div></td>}</tr>}</tbody>
+        <tbody>@foreach(var a in FilteredAssets){<tr class="@(a.Quantity==0?"row-muted":"")"><td><strong>@a.Name</strong></td><td>@a.Location</td><td>@a.Quantity.ToString("0.###")</td><td>@a.UnitPrice.ToString("N0") ﷼</td><td>@a.TotalPrice.ToString("N0") ﷼</td><td>@a.PurchaseDate.ToShamsi()</td><td>@a.Notes</td>@if(Auth.IsManager){<td><div class="table-actions"><button class="btn-icon" title="ویرایش / تجدید ارزیابی" @onclick="()=>EditAsset(a)">✏️</button><button class="btn-icon delete" title="حذف" aria-label="حذف" @onclick="()=>DeleteAsset(a)">🗑️</button></div></td>}</tr>}@if(!FilteredAssets.Any()){<tr class="empty-row"><td colspan="8">@(assets.Any()?"اموالی با این فیلتر پیدا نشد.":"هنوز اموالی ثبت نشده است. از «ورود اموال» شروع کنید.")</td></tr>}</tbody>
         <tfoot><tr><th colspan="4">جمع</th><th>@FilteredAssets.Sum(x=>x.TotalPrice).ToString("N0") ﷼</th><th colspan="@(Auth.IsManager?3:2)"></th></tr></tfoot>
     </table></div>
 }

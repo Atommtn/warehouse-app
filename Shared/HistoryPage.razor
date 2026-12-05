@@ -43,6 +43,7 @@
                         <td>@e.CreatedByUsername</td>
                     </tr>
                 }
+                @if (!entries.Any()) { <tr class="empty-row"><td colspan="20">در این بازه ورودی ثبت نشده است.</td></tr> }
             </tbody>
         </table>
     </div>
@@ -70,6 +71,7 @@ else
                         <td>@w.ApprovedByUsername</td>
                     </tr>
                 }
+                @if (!withdrawals.Any()) { <tr class="empty-row"><td colspan="20">در این بازه خروجی ثبت نشده است.</td></tr> }
             </tbody>
         </table>
     </div>

@@ -1,6 +1,7 @@
 @using WarehouseApp.Services
 @using WarehouseApp.Models
 @inject WarehouseService Warehouse
+@inject IJSRuntime JS
 
 <div class="page-header">
     <h2>🧁 رسپی‌ها</h2>
@@ -46,7 +47,7 @@
                             <td>
                                 <button class="btn btn-sm btn-info"    @onclick="()=>ViewRecipe(r)">📊 محاسبه</button>
                                 <button class="btn btn-sm btn-warning" @onclick="()=>EditRecipe(r)">✏️</button>
-                                <button class="btn btn-sm btn-danger"  @onclick="()=>DeleteRecipe(r.Id)">🗑️</button>
+                                <button class="btn btn-sm btn-danger" title="حذف" aria-label="حذف" @onclick="()=>DeleteRecipe(r)">🗑️</button>
                             </td>
                         </tr>
                     }
@@ -62,7 +63,7 @@ else
 
         <div class="form-grid">
             <div class="form-group">
-                <label>نام رسپی *</label>
+                <label>نام رسپی <span class="req">*</span></label>
                 <input class="form-input" @bind="form.Name" placeholder="مثال: کیک شکلاتی" />
             </div>
             <div class="form-group">
@@ -324,9 +325,10 @@ else
         await LoadRecipes();
     }
 
-    async Task DeleteRecipe(int id)
+    async Task DeleteRecipe(Recipe r)
     {
-        await Warehouse.DeleteRecipeAsync(id);
+        if (!await JS.InvokeAsync<bool>("confirm", $"رسپی «{r.Name}» حذف شود؟")) return;
+        await Warehouse.DeleteRecipeAsync(r.Id);
         await LoadRecipes();
     }
 
