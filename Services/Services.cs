@@ -41,7 +41,7 @@ public static class PageAccess
     [
         ("dashboard","داشبورد"),("materials","مواد اولیه"),("archive","آرشیو مواد"),("warehouses","انبارها و تفصیل"),("unit-config","بازتعریف واحدها"),("definitions","تعاریف اولیه"),
         ("entry","ورود به انبار"),("withdrawal","خروج از انبار"),("transfer","انتقال بین انبارها"),("warehouse-stock","موجودی تفکیکی"),("cardex","کاردکس"),
-        ("history","تاریخچه"),("prices","تحلیل قیمت"),("recipes","رسپی‌ها"),("alerts","هشدارها"),("assets","اموال و اثاثیه"),("users","مدیریت کاربران")
+        ("history","تاریخچه"),("prices","تحلیل قیمت"),("value-report","گزارش ارزش انبار"),("recipes","رسپی‌ها"),("alerts","هشدارها"),("assets","اموال و اثاثیه"),("users","مدیریت کاربران")
     ];
 }
 

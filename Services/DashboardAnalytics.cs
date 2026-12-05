@@ -53,6 +53,39 @@ public class DashboardData
     public List<MovementDashboardRow> Movement { get; set; } = new();
 }
 
+public class ValueReportRow
+{
+    public Material Material { get; init; } = default!;
+    public decimal OpeningQty { get; set; }
+    public decimal OpeningValue { get; set; }
+    public decimal InQty { get; set; }
+    public decimal InValue { get; set; }
+    public decimal OutQty { get; set; }
+    public decimal OutValue { get; set; }
+    // Net transfers into the chosen warehouse; zero when all warehouses are shown.
+    public decimal TransferQty { get; set; }
+    public decimal TransferValue { get; set; }
+    public decimal ClosingQty { get; set; }
+    public decimal ClosingValue { get; set; }
+    // What is left after the movements: the effect of price changes on the stock held.
+    public decimal Revaluation => ClosingValue - OpeningValue - InValue + OutValue - TransferValue;
+}
+
+public class ValueReport
+{
+    public DateTime From { get; set; }
+    public DateTime To { get; set; }
+    public List<ValueReportRow> Rows { get; set; } = new();
+    public List<ValuePoint> Trend { get; set; } = new();
+    public Granularity TrendGranularity { get; set; }
+    public decimal OpeningValue => Rows.Sum(r => r.OpeningValue);
+    public decimal InValue => Rows.Sum(r => r.InValue);
+    public decimal OutValue => Rows.Sum(r => r.OutValue);
+    public decimal TransferValue => Rows.Sum(r => r.TransferValue);
+    public decimal ClosingValue => Rows.Sum(r => r.ClosingValue);
+    public decimal Revaluation => Rows.Sum(r => r.Revaluation);
+}
+
 /// <summary>Numbers behind the dashboard charts. Everything is computed in memory from entries, withdrawals and transfers.</summary>
 public class DashboardAnalyticsService
 {
@@ -171,6 +204,79 @@ public class DashboardAnalyticsService
             });
         }
         return data;
+    }
+
+    /// <summary>
+    /// Stock value at the start and end of [from, to] (whole days) and what moved in between.
+    /// Quantities are walked back from today's stock; each balance is valued at the last purchase price up to that moment.
+    /// </summary>
+    public async Task<ValueReport> GetValueReportAsync(DateTime from, DateTime to, int? warehouseId)
+    {
+        if (to < from) (from, to) = (to, from);
+        DateTime start = from.Date, end = to.Date.AddDays(1), now = DateTime.Now;
+        var endAt = end < now ? end : now;
+        var report = new ValueReport { From = start, To = to.Date };
+        await using var db = await _factory.CreateDbContextAsync();
+        var materials = await db.Materials.AsNoTracking().Include(m => m.Group).ToDictionaryAsync(m => m.Id);
+        var entries = await db.StockEntries.AsNoTracking().ToListAsync();
+        var prices = new PriceBook(entries, materials.Values);
+        var scopedEntries = entries.Where(e => !warehouseId.HasValue || e.WarehouseId == warehouseId).ToList();
+        var outs = await db.StockWithdrawals.AsNoTracking().Where(w => w.Status == WithdrawalStatus.Approved && (!warehouseId.HasValue || w.WarehouseId == warehouseId)).ToListAsync();
+        var transfers = warehouseId.HasValue
+            ? await db.InventoryTransactions.AsNoTracking().Where(t => (t.Type == InventoryTransactionType.TransferIn || t.Type == InventoryTransactionType.TransferOut) && t.WarehouseId == warehouseId).ToListAsync()
+            : new List<InventoryTransaction>();
+        var stock = (await db.WarehouseStocks.AsNoTracking().Where(s => !warehouseId.HasValue || s.WarehouseId == warehouseId).ToListAsync())
+            .GroupBy(s => s.MaterialId).ToDictionary(g => g.Key, g => g.Sum(s => s.Quantity));
+
+        // Signed stock changes, newest first.
+        var events = scopedEntries.Select(e => (Date: e.EntryDate, e.MaterialId, Delta: e.Quantity))
+            .Concat(outs.Select(w => (Date: w.WithdrawalDate, w.MaterialId, Delta: -w.Quantity)))
+            .Concat(transfers.Select(t => (Date: t.TransactionDate, t.MaterialId, Delta: t.IncomingQuantity - t.OutgoingQuantity)))
+            .OrderByDescending(x => x.Date).ToList();
+
+        // Trend: value at the end of each day (short ranges) or month inside the range.
+        var gran = (end - start).TotalDays <= 62 ? Granularity.Day : (end - start).TotalDays <= 3 * 366 ? Granularity.Month : Granularity.Year;
+        report.TrendGranularity = gran;
+        var buckets = new List<Bucket>();
+        for (var bs = StartOf(gran, start); bs < end && bs <= now && buckets.Count < 400; bs = Next(gran, bs)) buckets.Add(Make(gran, bs));
+        var qty = new Dictionary<int, decimal>(stock);
+        var next = 0;
+        decimal ValueAt(Dictionary<int, decimal> q, DateTime at) => q.Where(x => x.Value > 0).Sum(x => x.Value * prices.At(x.Key, at));
+        void UndoFrom(DateTime at) { for (; next < events.Count && events[next].Date >= at; next++) qty[events[next].MaterialId] = qty.GetValueOrDefault(events[next].MaterialId) - events[next].Delta; }
+        UndoFrom(endAt);
+        var closing = new Dictionary<int, decimal>(qty);
+        var trend = new decimal[buckets.Count];
+        for (var i = buckets.Count - 1; i >= 0; i--)
+        {
+            var at = buckets[i].End < endAt ? buckets[i].End : endAt;
+            UndoFrom(at);
+            trend[i] = ValueAt(qty, at);
+        }
+        for (var i = 0; i < buckets.Count; i++) report.Trend.Add(new ValuePoint { Bucket = buckets[i], Value = trend[i] });
+
+        var inRange = events.Where(e => e.Date >= start && e.Date < endAt).ToList();
+        var before = start.AddTicks(-1);
+        foreach (var mid in closing.Keys.Union(inRange.Select(e => e.MaterialId)))
+        {
+            if (!materials.TryGetValue(mid, out var m)) continue;
+            var ins = scopedEntries.Where(e => e.MaterialId == mid && e.EntryDate >= start && e.EntryDate < endAt).ToList();
+            var os = outs.Where(w => w.MaterialId == mid && w.WithdrawalDate >= start && w.WithdrawalDate < endAt).ToList();
+            var ts = transfers.Where(t => t.MaterialId == mid && t.TransactionDate >= start && t.TransactionDate < endAt).ToList();
+            var close = closing.GetValueOrDefault(mid);
+            var open = close - inRange.Where(e => e.MaterialId == mid).Sum(e => e.Delta);
+            var row = new ValueReportRow
+            {
+                Material = m,
+                OpeningQty = open, OpeningValue = open > 0 ? open * prices.At(mid, before) : 0,
+                InQty = ins.Sum(e => e.Quantity), InValue = ins.Sum(e => e.Quantity * e.PricePerStockUnit),
+                OutQty = os.Sum(w => w.Quantity), OutValue = os.Sum(w => w.Quantity * prices.At(mid, w.WithdrawalDate)),
+                TransferQty = ts.Sum(t => t.IncomingQuantity - t.OutgoingQuantity), TransferValue = ts.Sum(t => (t.IncomingQuantity - t.OutgoingQuantity) * prices.At(mid, t.TransactionDate)),
+                ClosingQty = close, ClosingValue = close > 0 ? close * prices.At(mid, endAt) : 0,
+            };
+            if (row.OpeningQty != 0 || row.ClosingQty != 0 || row.InQty != 0 || row.OutQty != 0 || row.TransferQty != 0) report.Rows.Add(row);
+        }
+        report.Rows = report.Rows.OrderByDescending(r => r.ClosingValue).ThenByDescending(r => r.InValue + r.OutValue).ToList();
+        return report;
     }
 
     /// <summary>Average use of each material over the last <paramref name="days"/> days, most expensive first.</summary>

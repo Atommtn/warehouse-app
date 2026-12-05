@@ -31,7 +31,7 @@
     <div class="stats-grid">
         @if (Auth.CanViewPrice)
         {
-            <div class="stat-card green"><div class="stat-icon">💰</div><div class="stat-info"><div class="stat-value" title="@UnitSet.N(data.CurrentValue, 0) ریال">@ChartMath.Compact(data.CurrentValue) <small>ریال</small></div><div class="stat-label">ارزش موجودی @(Scope)</div></div></div>
+            <div class="stat-card green"><div class="stat-icon">💰</div><div class="stat-info"><div class="stat-value" title="@UnitSet.N(data.CurrentValue, 0) ریال">@ChartMath.Compact(data.CurrentValue) <small>ریال</small></div><div class="stat-label">ارزش فعلی موجودی @(Scope) (همین الان)</div><div class="stat-label" style="font-size:.75em;opacity:.75">@ChartMath.Compact(data.CurrentValue / 10) تومان — مستقل از دوره</div></div></div>
             <div class="stat-card blue"><div class="stat-icon">⬆️</div><div class="stat-info"><div class="stat-value" title="@UnitSet.N(data.Flow.Sum(x => x.InValue), 0) ریال">@ChartMath.Compact(data.Flow.Sum(x => x.InValue)) <small>ریال</small></div><div class="stat-label">ورود در @RangeText</div></div></div>
             <div class="stat-card orange"><div class="stat-icon">⬇️</div><div class="stat-info"><div class="stat-value" title="@UnitSet.N(data.Flow.Sum(x => x.OutValue), 0) ریال">@ChartMath.Compact(data.Flow.Sum(x => x.OutValue)) <small>ریال</small></div><div class="stat-label">خروج (مصرف) در @RangeText</div></div></div>
         }

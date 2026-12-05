@@ -62,6 +62,7 @@
             @if(Auth.CanAccess("cardex")){<li class="@A("cardex")"><button @onclick='()=>Go("cardex")'>📒 کاردکس کالا</button></li>}
             @if(Auth.CanAccess("history")){<li class="@A("history")"><button @onclick='()=>Go("history")'>📋 تاریخچه</button></li>}
             @if(Auth.CanAccess("prices")){<li class="@A("prices")"><button @onclick='()=>Go("prices")'>📈 تحلیل قیمت</button></li>}
+            @if(Auth.CanAccess("value-report")){<li class="@A("value-report")"><button @onclick='()=>Go("value-report")'>💰 گزارش ارزش انبار</button></li>}
             @if(Auth.CanAccess("recipes")){<li class="@A("recipes")"><button @onclick='()=>Go("recipes")'>🧁 رسپی‌ها</button></li>}
             @if(Auth.CanAccess("alerts")){<li class="@A("alerts")">
                 <button @onclick='()=>Go("alerts")'>
@@ -192,6 +193,7 @@
         "cardex"          => @<CardexPage />,
         "history"         => @<HistoryPage />,
         "prices"          => @<PriceAnalysisPage />,
+        "value-report"    => @<ValueReportPage />,
         "recipes"         => @<RecipePage />,
         "alerts"          => @<AlertsPage />,
         "assets"          => @<AssetsPage />,

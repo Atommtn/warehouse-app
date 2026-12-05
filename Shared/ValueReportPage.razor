@@ -1,0 +1,139 @@
+@using WarehouseApp.Services
+@using WarehouseApp.Models
+@inject WarehouseService Warehouse
+@inject AuthService Auth
+@inject IJSRuntime JS
+@inject DashboardAnalyticsService Analytics
+
+<div class="page-header">
+    <h2>💰 گزارش ارزش انبار</h2>
+    <div class="header-actions">
+        @if (report != null && Auth.CanViewPrice) { <button class="btn btn-success btn-sm" @onclick="Export">📥 اکسل</button> }
+    </div>
+</div>
+
+@if (!Auth.CanViewPrice)
+{
+    <div class="empty-state">برای دیدن ارزش ریالی انبار دسترسی مشاهده‌ی قیمت لازم است.</div>
+}
+else
+{
+    <div class="form-card filter-row">
+        <div class="form-group"><label>بازه</label>
+            <div class="segmented">
+                <button @onclick="() => Preset(0)">این ماه</button>
+                <button @onclick="() => Preset(1)">ماه قبل</button>
+                <button @onclick="() => Preset(3)">۳ ماه اخیر</button>
+                <button @onclick="() => Preset(12)">امسال</button>
+            </div>
+        </div>
+        <div class="form-group"><label>از تاریخ</label><PersianDatePicker @key="pickerKey" Value="from" ValueChanged="@(x => from = x)" /></div>
+        <div class="form-group"><label>تا تاریخ</label><PersianDatePicker @key="(pickerKey + 1)" Value="to" ValueChanged="@(x => to = x)" /></div>
+        <div class="form-group"><label>انبار</label><select class="form-input" value="@warehouseId" @onchange="e => warehouseId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0"><option value="0">همه انبارها</option>@foreach (var w in warehouses) {<option value="@w.Id">@w.Name</option>}</select></div>
+        <div class="form-group"><label>&nbsp;</label><button class="btn btn-primary" @onclick="Load" disabled="@loading">@(loading ? "در حال محاسبه..." : "نمایش گزارش")</button></div>
+    </div>
+
+    @if (report != null)
+    {
+        <div class="chart-sub" style="margin-bottom:.75rem">از @report.From.ToShamsi() تا @report.To.ToShamsi() — @(warehouseId == 0 ? "همه انبارها" : warehouses.FirstOrDefault(w => w.Id == warehouseId)?.Name) — مبالغ به تومان</div>
+        <div class="stats-grid">
+            <div class="stat-card blue"><div class="stat-icon">📦</div><div class="stat-info"><div class="stat-value" title="@T(report.OpeningValue) تومان">@C(report.OpeningValue) <small>تومان</small></div><div class="stat-label">ارزش انبار در ابتدای بازه</div></div></div>
+            <div class="stat-card green"><div class="stat-icon">⬆️</div><div class="stat-info"><div class="stat-value" title="@T(report.InValue) تومان">@C(report.InValue) <small>تومان</small></div><div class="stat-label">ورود (خرید) در بازه</div></div></div>
+            <div class="stat-card orange"><div class="stat-icon">⬇️</div><div class="stat-info"><div class="stat-value" title="@T(report.OutValue) تومان">@C(report.OutValue) <small>تومان</small></div><div class="stat-label">خروج (مصرف) در بازه</div></div></div>
+            @if (warehouseId != 0)
+            {
+                <div class="stat-card blue"><div class="stat-icon">🔄</div><div class="stat-info"><div class="stat-value" title="@T(report.TransferValue) تومان">@C(report.TransferValue) <small>تومان</small></div><div class="stat-label">خالص انتقال به این انبار</div></div></div>
+            }
+            <div class="stat-card"><div class="stat-icon">📈</div><div class="stat-info"><div class="stat-value" title="@T(report.Revaluation) تومان">@C(report.Revaluation) <small>تومان</small></div><div class="stat-label">اثر تغییر قیمت روی موجودی</div></div></div>
+            <div class="stat-card green"><div class="stat-icon">💰</div><div class="stat-info"><div class="stat-value" title="@T(report.ClosingValue) تومان">@C(report.ClosingValue) <small>تومان</small></div><div class="stat-label">ارزش انبار در پایان بازه</div></div></div>
+        </div>
+        <div class="chart-sub">ارزش پایان = ارزش ابتدا + ورود − خروج@(warehouseId != 0 ? " + انتقال" : "") + اثر تغییر قیمت. هر موجودی با آخرین فی خرید تا همان تاریخ ارزش‌گذاری شده است.</div>
+
+        @if (report.Trend.Count > 1)
+        {
+            <div class="chart-card">
+                <h3>ارزش انبار در پایان هر @DashboardAnalyticsService.Label(report.TrendGranularity) (تومان)</h3>
+                <LineChart Labels="@report.Trend.Select(x => x.Bucket.Label).ToList()" Tooltips="@report.Trend.Select(x => x.Bucket.LongLabel).ToList()" Values="@report.Trend.Select(x => x.Value / 10).ToList()" Name="ارزش انبار" AriaLabel="نمودار ارزش انبار در بازه" />
+            </div>
+        }
+
+        <div class="search-bar"><input class="form-input search-input" @bind="search" @bind:event="oninput" placeholder="🔍 جستجو بر اساس نام یا کد کالا..." /></div>
+        <div class="table-responsive"><table class="data-table">
+            <thead><tr><th>کد</th><th>ماده</th><th>گروه</th><th>موجودی ابتدا</th><th>ارزش ابتدا</th><th>ورود</th><th>مبلغ ورود</th><th>خروج</th><th>مبلغ خروج</th>@if (warehouseId != 0) {<th>انتقال</th>}<th>موجودی پایان</th><th>ارزش پایان</th></tr></thead>
+            <tbody>
+                @foreach (var r in Visible)
+                {
+                    var u = r.Material.StockUnitName;
+                    <tr>
+                        <td><code>@r.Material.Code</code></td><td>@r.Material.Name</td><td>@(r.Material.Group?.Name ?? "—")</td>
+                        <td>@UnitSet.N(r.OpeningQty) @u</td><td>@T(r.OpeningValue)</td>
+                        <td>@UnitSet.N(r.InQty) @u</td><td>@T(r.InValue)</td>
+                        <td>@UnitSet.N(r.OutQty) @u</td><td>@T(r.OutValue)</td>
+                        @if (warehouseId != 0) {<td>@UnitSet.N(r.TransferQty) @u</td>}
+                        <td>@UnitSet.N(r.ClosingQty) @u</td><td><strong>@T(r.ClosingValue)</strong></td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot><tr><th colspan="3">جمع (تومان)</th><th></th><th>@T(report.OpeningValue)</th><th></th><th>@T(report.InValue)</th><th></th><th>@T(report.OutValue)</th>@if (warehouseId != 0) {<th>@T(report.TransferValue)</th>}<th></th><th>@T(report.ClosingValue)</th></tr></tfoot>
+        </table></div>
+    }
+}
+
+@code {
+    DateTime from, to;
+    int warehouseId, pickerKey;
+    bool loading;
+    string search = "";
+    List<Warehouse> warehouses = new();
+    ValueReport? report;
+    static readonly System.Globalization.PersianCalendar Pc = new();
+
+    IEnumerable<ValueReportRow> Visible => string.IsNullOrWhiteSpace(search) ? report!.Rows
+        : report!.Rows.Where(r => r.Material.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || r.Material.Code.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    // Amounts are stored in rial; this report shows toman.
+    static string T(decimal rial) => UnitSet.N(Math.Round(rial / 10), 0);
+    static string C(decimal rial) => ChartMath.Compact(rial / 10);
+
+    protected override async Task OnInitializedAsync()
+    {
+        warehouses = await Warehouse.GetWarehousesAsync();
+        SetPreset(0);
+        if (Auth.CanViewPrice) await Load();
+    }
+
+    void SetPreset(int months)
+    {
+        var today = DateTime.Today;
+        var monthStart = Pc.ToDateTime(Pc.GetYear(today), Pc.GetMonth(today), 1, 0, 0, 0, 0);
+        (from, to) = months switch
+        {
+            0 => (monthStart, today),
+            1 => (Pc.AddMonths(monthStart, -1), monthStart.AddDays(-1)),
+            3 => (Pc.AddMonths(monthStart, -2), today),
+            _ => (Pc.ToDateTime(Pc.GetYear(today), 1, 1, 0, 0, 0, 0), today),
+        };
+        pickerKey += 2; // recreate the date pickers so they show the new dates
+    }
+
+    async Task Preset(int months) { SetPreset(months); await Load(); }
+
+    async Task Load()
+    {
+        loading = true;
+        report = await Analytics.GetValueReportAsync(from, to, warehouseId == 0 ? null : warehouseId);
+        loading = false;
+    }
+
+    async Task Export()
+    {
+        if (report == null) return;
+        var b = new System.Text.StringBuilder("کد,ماده,گروه,واحد,موجودی ابتدا,ارزش ابتدا (تومان),ورود,مبلغ ورود (تومان),خروج,مبلغ خروج (تومان),انتقال,موجودی پایان,ارزش پایان (تومان)\n");
+        foreach (var r in report.Rows)
+            b.AppendLine(string.Join(",", r.Material.Code, r.Material.Name.Replace(',', ' '), (r.Material.Group?.Name ?? "").Replace(',', ' '), r.Material.StockUnitName,
+                r.OpeningQty, Math.Round(r.OpeningValue / 10), r.InQty, Math.Round(r.InValue / 10), r.OutQty, Math.Round(r.OutValue / 10), r.TransferQty, r.ClosingQty, Math.Round(r.ClosingValue / 10)));
+        b.AppendLine($"جمع,,,,,{Math.Round(report.OpeningValue / 10)},,{Math.Round(report.InValue / 10)},,{Math.Round(report.OutValue / 10)},,,{Math.Round(report.ClosingValue / 10)}");
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(b.ToString())).ToArray();
+        await JS.InvokeVoidAsync("downloadFile", Convert.ToBase64String(bytes), $"stock-value-{from:yyyyMMdd}-{to:yyyyMMdd}.csv");
+    }
+}
