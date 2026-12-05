@@ -174,8 +174,100 @@
         </div>
     }
 
-    <div class="section-title">موجودی مواد اولیه</div>
-    <div class="search-bar"><input class="form-input search-input" @bind="materialSearch" @bind:event="oninput" placeholder="🔍 جستجو بر اساس نام یا کد کالا..." /></div>
+    <div class="section-head">
+        <div class="section-title">موجودی مواد اولیه <small class="text-muted">(@FilteredMaterials.Count() از @materials.Count قلم)</small></div>
+        <button class="btn @(showPurchase ? "btn-secondary" : "btn-primary") btn-sm" @onclick="TogglePurchase">@(showPurchase ? "بستن لیست خرید" : "🛒 لیست خرید")</button>
+    </div>
+
+    @if (showPurchase)
+    {
+        var visible = PurchaseVisible.ToList(); var picked = visible.Where(x => x.Selected).ToList();
+        <div class="form-card purchase-card">
+            <div class="purchase-head">
+                <div><h3>🛒 لیست خرید</h3><div class="chart-sub">تیک کالاهایی را که لازم نیست بردارید و مقدار خرید را در صورت نیاز اصلاح کنید؛ پرینت و اکسل فقط ردیف‌های تیک‌خورده را دارد. مقدار پیشنهادی تا ۲ برابر حد هشدار است.</div></div>
+                <div class="header-actions">
+                    <button class="btn btn-secondary btn-sm" disabled="@(!picked.Any())" @onclick="PrintPurchase">🖨️ پرینت</button>
+                    <button class="btn btn-success btn-sm" disabled="@(!picked.Any())" @onclick="ExportPurchase">📥 اکسل</button>
+                </div>
+            </div>
+            <div class="filter-row">
+                <div class="form-group"><label>تامین‌کننده</label>
+                    <select class="form-input" value="@purchaseSupplier" @onchange="e => purchaseSupplier = e.Value?.ToString() ?? SupAll">
+                        <option value="@SupAll">همه‌ی تامین‌کننده‌ها</option>
+                        @foreach (var s in PurchaseSuppliers) { <option value="@s.Key">@s.Name (@s.Count)</option> }
+                    </select>
+                </div>
+                <div class="form-group"><label>کالاها</label>
+                    <div class="segmented">
+                        <button class="@(purchaseScope == 2 ? "on" : "")" @onclick="() => purchaseScope = 2">نیازمند خرید</button>
+                        <button class="@(purchaseScope == 1 ? "on" : "")" @onclick="() => purchaseScope = 1">خرید و کم</button>
+                        <button class="@(purchaseScope == 0 ? "on" : "")" @onclick="() => purchaseScope = 0">همه‌ی کالاها</button>
+                    </div>
+                </div>
+                <div class="form-group"><label>&nbsp;</label>
+                    <div style="display:flex;gap:.4rem">
+                        <button class="btn btn-secondary btn-sm" @onclick="() => SelectVisible(true)">انتخاب همه</button>
+                        <button class="btn btn-secondary btn-sm" @onclick="() => SelectVisible(false)">برداشتن همه</button>
+                    </div>
+                </div>
+            </div>
+            @if (!visible.Any()) { <p class="text-muted">کالایی برای این فیلتر نیست.</p> }
+            else
+            {
+                <div class="table-responsive"><table class="data-table">
+                    <thead><tr><th style="width:2.5rem"><input type="checkbox" checked="@(picked.Count == visible.Count)" @onchange="e => SelectVisible(e.Value is true)" /></th><th>کد</th><th>نام</th><th>تامین‌کننده</th><th>موجودی</th><th>حد هشدار</th><th>مقدار خرید</th>
+                    @if (Auth.CanViewPrice) { <th>قیمت آخرین خرید</th><th>مبلغ تقریبی</th> }
+                    <th>آخرین خرید</th><th>وضعیت</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in visible)
+                        {
+                            var m = l.Material;
+                            <tr class="@(l.Selected ? "" : "row-off")">
+                                <td><input type="checkbox" checked="@l.Selected" @onchange="e => l.Selected = e.Value is true" /></td>
+                                <td><code>@m.Code</code></td>
+                                <td><strong>@m.Name</strong></td>
+                                <td>@(m.Supplier?.Name ?? "—")</td>
+                                <td>@display.Format(m.CurrentStock, m)</td>
+                                <td>@(m.MinStockLevel > 0 ? $"{UnitSet.N(m.MinStockLevel)} {m.StockUnitName}" : "—")</td>
+                                <td><input class="form-input qty-input" type="number" min="0" step="any" value="@l.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => SetQty(l, e)" /> <small class="text-muted">@m.StockUnitName</small></td>
+                                @if (Auth.CanViewPrice) { <td>@UnitSet.N(l.LastPrice, 0) ﷼</td><td>@UnitSet.N(l.Quantity * l.LastPrice, 0)</td> }
+                                <td>@(l.LastDate?.ToShamsi() ?? "—")</td>
+                                <td>@StatusBadge(m)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+                <div class="purchase-foot">@picked.Count قلم انتخاب شده از @visible.Count@if (Auth.CanViewPrice) {<span> — جمع تقریبی: <strong>@UnitSet.N(picked.Sum(x => x.Quantity * x.LastPrice), 0) ریال</strong></span>}</div>
+            }
+        </div>
+    }
+
+    <div class="form-card filter-row stock-filters">
+        <div class="form-group" style="flex:1;min-width:220px"><label>جستجو</label><input class="form-input" @bind="materialSearch" @bind:event="oninput" placeholder="🔍 نام یا کد کالا..." /></div>
+        <div class="form-group"><label>وضعیت</label>
+            <div class="segmented">
+                <button class="@(statusFilter == -1 ? "on" : "")" @onclick="() => statusFilter = -1">همه</button>
+                <button class="@(statusFilter == 2 ? "on" : "")" @onclick="() => statusFilter = 2">خرید (@materials.Count(x => Status(x) == 2))</button>
+                <button class="@(statusFilter == 1 ? "on" : "")" @onclick="() => statusFilter = 1">کم (@materials.Count(x => Status(x) == 1))</button>
+                <button class="@(statusFilter == 0 ? "on" : "")" @onclick="() => statusFilter = 0">عادی</button>
+            </div>
+        </div>
+        <div class="form-group"><label>موجودی</label>
+            <div class="segmented">
+                <button class="@(stockFilter == 0 ? "on" : "")" @onclick="() => stockFilter = 0">همه</button>
+                <button class="@(stockFilter == 1 ? "on" : "")" @onclick="() => stockFilter = 1">ناموجود (@materials.Count(x => x.CurrentStock <= 0))</button>
+                <button class="@(stockFilter == 2 ? "on" : "")" @onclick="() => stockFilter = 2">دارای موجودی</button>
+                <button class="@(stockFilter == 3 ? "on" : "")" @onclick="() => stockFilter = 3">بدون حد هشدار</button>
+            </div>
+        </div>
+        <div class="form-group"><label>تامین‌کننده</label>
+            <select class="form-input" value="@listSupplier" @onchange="e => listSupplier = e.Value?.ToString() ?? SupAll">
+                <option value="@SupAll">همه</option>
+                @foreach (var s in AllSuppliers) { <option value="@s.Key">@s.Name</option> }
+            </select>
+        </div>
+        @if (HasFilter) { <div class="form-group"><label>&nbsp;</label><button class="btn btn-secondary btn-sm" @onclick="ClearFilters">پاک کردن فیلترها</button></div> }
+    </div>
     <div class="table-responsive">
         <table class="data-table">
             <thead>
@@ -188,16 +280,13 @@
                 {
                     <tr class="@(WarehouseService.IsLowStock(m)?"row-warning":"")">
                         <td><code>@m.Code</code></td>
-                        <td><strong>@m.Name</strong><br/><small class="text-muted">واحد موجودی: @m.StockUnitName</small></td>
+                        <td><strong>@m.Name</strong><br/><small class="text-muted">واحد موجودی: @m.StockUnitName@(m.Supplier != null ? $" — {m.Supplier.Name}" : "")</small></td>
                         <td>@display.Format(m.CurrentStock, m)</td>
                         @if (Auth.CanViewPrice) { <td>@m.PricePerUnit.ToString("N0") ﷼ <small class="text-muted">/ @m.StockUnitName</small></td> }
-                        <td>
-                            @if (WarehouseService.IsLowStock(m))          { <span class="status-badge danger">خرید</span> }
-                            else if (m.MinStockLevel>0 && m.CurrentStock<=m.MinStockLevel*1.5m) { <span class="status-badge warning">کم</span> }
-                            else                                            { <span class="status-badge ok">✓</span> }
-                        </td>
+                        <td>@StatusBadge(m)</td>
                     </tr>
                 }
+                @if (!FilteredMaterials.Any()) { <tr><td colspan="5" class="text-muted" style="text-align:center">کالایی با این فیلترها پیدا نشد.</td></tr> }
             </tbody>
         </table>
     </div>
@@ -211,7 +300,130 @@
     int? rejectingId; string rejectReason="";
     string materialSearch=""; StockDisplay display=StockDisplay.Empty;
     List<WarehouseApp.Models.Warehouse> warehouses=new();
-    IEnumerable<Material> FilteredMaterials => materials.Where(x => TextSearch.Matches(materialSearch, x.Name, x.Code));
+    // ── Stock list filters ──
+    const string SupAll = "all", SupNone = "none";
+    int statusFilter = -1, stockFilter; string listSupplier = SupAll;
+    static int Status(Material m) => WarehouseService.IsLowStock(m) ? 2 : m.MinStockLevel > 0 && m.CurrentStock <= m.MinStockLevel * 1.5m ? 1 : 0;
+    static string SupplierKey(Material m) => m.SupplierId?.ToString() ?? SupNone;
+    static bool SupplierMatches(string key, Material m) => key == SupAll || key == SupplierKey(m);
+    RenderFragment StatusBadge(Material m) => Status(m) switch
+    {
+        2 => @<span class="status-badge danger">خرید</span>,
+        1 => @<span class="status-badge warning">کم</span>,
+        _ => @<span class="status-badge ok">✓</span>,
+    };
+    IEnumerable<Material> FilteredMaterials => materials.Where(x => TextSearch.Matches(materialSearch, x.Name, x.Code)
+        && (statusFilter < 0 || Status(x) == statusFilter)
+        && (stockFilter switch { 1 => x.CurrentStock <= 0, 2 => x.CurrentStock > 0, 3 => x.MinStockLevel <= 0, _ => true })
+        && SupplierMatches(listSupplier, x));
+    bool HasFilter => !string.IsNullOrWhiteSpace(materialSearch) || statusFilter >= 0 || stockFilter != 0 || listSupplier != SupAll;
+    void ClearFilters() { materialSearch = ""; statusFilter = -1; stockFilter = 0; listSupplier = SupAll; }
+    record SupplierOption(string Key, string Name, int Count);
+    static List<SupplierOption> SuppliersOf(IEnumerable<Material> list) => list.GroupBy(SupplierKey)
+        .Select(g => new SupplierOption(g.Key, g.First().Supplier?.Name ?? "بدون تامین‌کننده", g.Count()))
+        .OrderBy(x => x.Key == SupNone).ThenBy(x => x.Name).ToList();
+    List<SupplierOption> AllSuppliers => SuppliersOf(materials);
+
+    // ── Purchase list ──
+    class PurchaseLine { public Material Material = null!; public bool Selected; public decimal Quantity; public decimal LastPrice; public DateTime? LastDate; }
+    bool showPurchase; int purchaseScope = 1; string purchaseSupplier = SupAll;
+    Dictionary<int, PurchaseLine> purchaseLines = new();
+    IEnumerable<PurchaseLine> PurchaseScoped => materials.Where(m => Status(m) >= purchaseScope && purchaseLines.ContainsKey(m.Id)).Select(m => purchaseLines[m.Id]);
+    IEnumerable<PurchaseLine> PurchaseVisible => PurchaseScoped.Where(l => SupplierMatches(purchaseSupplier, l.Material))
+        .OrderBy(l => l.Material.Supplier?.Name ?? "\uffff").ThenBy(l => l.Material.Code);
+    List<SupplierOption> PurchaseSuppliers => SuppliersOf(PurchaseScoped.Select(l => l.Material));
+
+    async Task TogglePurchase()
+    {
+        showPurchase = !showPurchase;
+        if (!showPurchase) return;
+        await BuildPurchaseLines();
+    }
+    // Keeps the user's ticks and quantities when the page reloads its materials (e.g. after an approval).
+    async Task BuildPurchaseLines()
+    {
+        var last = await Warehouse.GetLastPurchasesAsync(); var old = purchaseLines;
+        purchaseLines = materials.ToDictionary(m => m.Id, m =>
+        {
+            last.TryGetValue(m.Id, out var lp);
+            if (old.TryGetValue(m.Id, out var prev)) { prev.Material = m; prev.LastPrice = lp?.PricePerStockUnit ?? m.PricePerUnit; prev.LastDate = lp?.Date; return prev; }
+            var target = m.MinStockLevel * 2;
+            return new PurchaseLine
+            {
+                Material = m, Selected = Status(m) > 0,
+                Quantity = m.MinStockLevel > 0 ? Math.Max(Math.Ceiling(target - Math.Max(m.CurrentStock, 0)), 0) : 0,
+                LastPrice = lp?.PricePerStockUnit ?? m.PricePerUnit, LastDate = lp?.Date,
+            };
+        });
+    }
+    void SelectVisible(bool on) { foreach (var l in PurchaseVisible) l.Selected = on; }
+    void SetQty(PurchaseLine l, ChangeEventArgs e)
+    {
+        var t = (e.Value?.ToString() ?? "").Trim();
+        t = new string(t.Select(c => c is >= '۰' and <= '۹' ? (char)('0' + c - '۰') : c is >= '٠' and <= '٩' ? (char)('0' + c - '٠') : c == '٫' ? '.' : c).ToArray());
+        l.Quantity = decimal.TryParse(t, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var q) && q >= 0 ? q : 0;
+        if (l.Quantity > 0) l.Selected = true;
+    }
+    List<PurchaseLine> PurchaseFinal => PurchaseVisible.Where(l => l.Selected).ToList();
+    string PurchaseTitle => purchaseSupplier == SupAll ? "لیست خرید" : $"لیست خرید — {PurchaseSuppliers.FirstOrDefault(s => s.Key == purchaseSupplier)?.Name}";
+
+    async Task ExportPurchase()
+    {
+        var rows = PurchaseFinal; var price = Auth.CanViewPrice;
+        var headers = new List<string> { "ردیف", "کد", "نام کالا", "تامین‌کننده", "موجودی فعلی", "حد هشدار", "مقدار خرید", "واحد" };
+        if (price) headers.AddRange(new[] { "قیمت آخرین خرید (ریال)", "مبلغ تقریبی (ریال)" });
+        headers.Add("تاریخ آخرین خرید");
+        var data = rows.Select((l, i) =>
+        {
+            var m = l.Material;
+            var r = new List<object?> { i + 1, m.Code, m.Name, m.Supplier?.Name ?? "", m.CurrentStock, m.MinStockLevel, l.Quantity, m.StockUnitName };
+            if (price) { r.Add(Math.Round(l.LastPrice)); r.Add(Math.Round(l.Quantity * l.LastPrice)); }
+            r.Add(l.LastDate?.ToShamsi() ?? "");
+            return r.ToArray();
+        }).ToList();
+        if (price)
+        {
+            var total = new object?[headers.Count]; total[2] = "جمع کل"; total[9] = Math.Round(rows.Sum(x => x.Quantity * x.LastPrice));
+            data.Add(total);
+        }
+        var widths = new List<double> { 6, 10, 38, 22, 12, 10, 12, 10 }; if (price) widths.AddRange(new[] { 20.0, 20.0 }); widths.Add(16);
+        var bytes = SimpleXlsx.Build("لیست خرید", $"{PurchaseTitle} — {DateTime.Now.ToShamsi()}", headers, data, widths);
+        await JS.InvokeVoidAsync("downloadFile", Convert.ToBase64String(bytes), $"purchase-list-{DateTime.Now:yyyyMMdd}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    async Task PrintPurchase()
+    {
+        static string H(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
+        var rows = PurchaseFinal; var price = Auth.CanViewPrice;
+        var b = new System.Text.StringBuilder();
+        b.Append("<!DOCTYPE html><html dir='rtl' lang='fa'><head><meta charset='utf-8'><title>").Append(H(PurchaseTitle)).Append("</title><style>");
+        b.Append("@page{size:A4;margin:12mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px;color:#111;margin:0}h1{font-size:17px;margin:0 0 4px}.meta{color:#555;margin-bottom:10px}");
+        b.Append("h2{font-size:14px;margin:14px 0 4px;padding:3px 8px;background:#eef2ff;border-right:3px solid #1a56db}table{width:100%;border-collapse:collapse;margin-bottom:6px}th,td{border:1px solid #999;padding:4px 6px;text-align:right}th{background:#f1f1f1}");
+        b.Append("td.n{white-space:nowrap}td.box{width:22px}tr{page-break-inside:avoid}.sub td{font-weight:bold;background:#fafafa}.total{margin-top:10px;font-size:13px;font-weight:bold}</style></head><body>");
+        b.Append("<h1>").Append(H(PurchaseTitle)).Append("</h1><div class='meta'>تاریخ: ").Append(H(DateTime.Now.ToShamsiWithTime())).Append(" — ").Append(rows.Count).Append(" قلم</div>");
+        var groups = rows.GroupBy(l => l.Material.Supplier?.Name ?? "بدون تامین‌کننده").ToList();
+        int i = 0;
+        foreach (var g in groups)
+        {
+            if (purchaseSupplier == SupAll) b.Append("<h2>").Append(H(g.Key)).Append("</h2>");
+            b.Append("<table><thead><tr><th>ردیف</th><th>کد</th><th>نام کالا</th><th>موجودی فعلی</th><th>مقدار خرید</th>");
+            if (price) b.Append("<th>قیمت آخرین خرید</th><th>مبلغ تقریبی</th>");
+            b.Append("<th>آخرین خرید</th><th>✓</th></tr></thead><tbody>");
+            foreach (var l in g)
+            {
+                var m = l.Material;
+                b.Append("<tr><td>").Append(++i).Append("</td><td>").Append(H(m.Code)).Append("</td><td>").Append(H(m.Name)).Append("</td><td class='n'>").Append(H(display.Format(m.CurrentStock, m)))
+                 .Append("</td><td class='n'><b>").Append(UnitSet.N(l.Quantity)).Append("</b> ").Append(H(m.StockUnitName)).Append("</td>");
+                if (price) b.Append("<td class='n'>").Append(UnitSet.N(l.LastPrice, 0)).Append("</td><td class='n'>").Append(UnitSet.N(l.Quantity * l.LastPrice, 0)).Append("</td>");
+                b.Append("<td class='n'>").Append(H(l.LastDate?.ToShamsi() ?? "—")).Append("</td><td class='box'></td></tr>");
+            }
+            if (price && groups.Count > 1) b.Append("<tr class='sub'><td colspan='6'>جمع ").Append(H(g.Key)).Append("</td><td class='n'>").Append(UnitSet.N(g.Sum(x => x.Quantity * x.LastPrice), 0)).Append("</td><td colspan='2'></td></tr>");
+            b.Append("</tbody></table>");
+        }
+        if (price) b.Append("<div class='total'>جمع کل تقریبی: ").Append(UnitSet.N(rows.Sum(x => x.Quantity * x.LastPrice), 0)).Append(" ریال</div>");
+        b.Append("</body></html>");
+        await JS.InvokeVoidAsync("printHtml", b.ToString());
+    }
 
     Granularity granularity = Granularity.Month; int periods = 12; int reportWarehouseId, reportMaterialId; bool byQuantity;
     int consumptionDays = 30; bool showAllConsumption, showAllGroups, showAllMovement;
@@ -230,6 +442,7 @@
         (totalValue,totalMaterials,lowStockCount,alertCount,pendingCount,invalidPriceCount) = await Warehouse.GetDashboardStatsAsync();
         if (Auth.CanApprove) pendingWithdrawals = await Warehouse.GetPendingWithdrawalsAsync();
         await LoadCharts(); await LoadConsumption();
+        if (showPurchase) await BuildPurchaseLines();
         loaded = true;
     }
     async Task LoadCharts()
