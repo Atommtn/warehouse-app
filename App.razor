@@ -1,18 +1,63 @@
 @using WarehouseApp.Services
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
 @inject AuthService Auth
+@inject ProtectedLocalStorage Store
+@implements IDisposable
 
-@if (!Auth.IsAuthenticated)
-{
-    <LoginPage />
-}
-else
+@if (Auth.IsAuthenticated)
 {
     <MainLayout />
 }
+else if (restoring)
+{
+    <div class="login-wrapper"><div class="login-card login-restoring">در حال ورود…</div></div>
+}
+else
+{
+    <LoginPage OnLoggedIn="Remember" />
+}
 
 @code {
-    protected override void OnInitialized()
+    // While the page first loads we try the remembered sign-in (if any) before showing the login form.
+    bool restoring = true;
+    const string Key = "wh-auth";
+    public record RememberToken(int UserId, string Stamp, DateTime ExpiresUtc);
+
+    protected override void OnInitialized() => Auth.OnAuthChanged += AuthChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        Auth.OnAuthChanged += StateHasChanged;
+        if (!firstRender) return;
+        try
+        {
+            var saved = await Store.GetAsync<RememberToken>(Key);
+            if (saved.Success && saved.Value is { } t)
+            {
+                if (t.ExpiresUtc < DateTime.UtcNow || !await Auth.RestoreAsync(t.UserId, t.Stamp))
+                    await Store.DeleteAsync(Key);
+            }
+        }
+        catch (Exception) { try { await Store.DeleteAsync(Key); } catch (Exception) { } } // old or unreadable token
+        restoring = false;
+        StateHasChanged();
     }
+
+    async Task Remember(bool remember)
+    {
+        if (!remember || Auth.CurrentUser is not { } u) return;
+        try { await Store.SetAsync(Key, new RememberToken(u.Id, AuthService.PasswordStamp(u), DateTime.UtcNow.AddDays(30))); }
+        catch (Exception) { }
+    }
+
+    void AuthChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (!Auth.IsAuthenticated && !restoring)
+                try { await Store.DeleteAsync(Key); } catch (Exception) { }
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Auth.OnAuthChanged -= AuthChanged;
 }

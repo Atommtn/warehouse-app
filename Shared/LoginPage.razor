@@ -23,6 +23,9 @@
                 <label for="login-pass">رمز عبور</label>
                 <input id="login-pass" @bind="password" @bind:event="oninput" type="password" class="form-input" autocomplete="current-password" dir="ltr" />
             </div>
+            <label class="login-remember">
+                <input type="checkbox" @bind="remember" /> مرا به خاطر بسپار
+            </label>
             <button type="submit" class="btn btn-primary btn-full" disabled="@loading">
                 @(loading ? "در حال ورود..." : "ورود به سیستم")
             </button>
@@ -32,8 +35,9 @@
 </div>
 
 @code {
+    [Parameter] public EventCallback<bool> OnLoggedIn { get; set; }
     string username = "", password = "", errorMsg = "";
-    bool loading = false;
+    bool loading = false, remember = true;
 
     async Task DoLogin()
     {
@@ -43,6 +47,7 @@
         StateHasChanged();
         var ok = await Auth.LoginAsync(username.Trim(), password);
         if (!ok) errorMsg = "نام کاربری یا رمز عبور اشتباه است";
+        else await OnLoggedIn.InvokeAsync(remember);
         loading = false;
     }
 

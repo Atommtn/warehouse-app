@@ -1,4 +1,6 @@
 window.downloadFile = (base64, filename, mime) => {
+    // Inside the Android app the file is saved to Downloads by the app itself.
+    if (window.AnbarApp && window.AnbarApp.saveFile) { window.AnbarApp.saveFile(base64, filename, mime || 'text/csv'); return; }
     const link = document.createElement('a');
     link.href = 'data:' + (mime || 'text/csv') + ';base64,' + base64;
     link.download = filename;
@@ -56,6 +58,7 @@ window.appNav = {
 
 // Prints a standalone HTML document through a hidden frame (no pop-up window to be blocked).
 window.printHtml = (html) => {
+    if (window.AnbarApp && window.AnbarApp.print) { window.AnbarApp.print(html); return; } // Android app: system print dialog
     const frame = document.createElement('iframe');
     frame.style.cssText = 'position:fixed;width:0;height:0;border:0;left:0;bottom:0';
     document.body.appendChild(frame);

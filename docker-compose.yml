@@ -13,10 +13,24 @@ services:
       - Sms__Password=${SMS_PASSWORD:-}
       - Sms__ApiCode=${API_CODE:-}
       - Sms__Source=${SMS_SOURCE:-}
+      # دسترسی از اینترنت: nginx-proxy (همان پراکسی دستیار سامی و سایت فروشگاه) از روی این متغیرها
+      # خودش مسیر دامنه را به این کانتینر می‌سازد و nginx-letsencrypt برایش گواهی SSL می‌گیرد.
+      # اگر PUBLIC_HOST در .env خالی باشد، برنامه فقط از شبکهٔ داخلی باز می‌شود.
+      - VIRTUAL_HOST=${PUBLIC_HOST:-}
+      - VIRTUAL_PORT=9095
+      - LETSENCRYPT_HOST=${PUBLIC_HOST:-}
+      - LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL:-}
+      # کلیدهای «مرا به خاطر بسپار»؛ روی volume می‌مانند تا با هر deploy همه از برنامه بیرون نیفتند
+      - DATA_PROTECTION_KEYS=/app/keys
+    volumes:
+      - warehouse-keys:/app/keys
     ports:
       - "${APP_PORT:-9095}:9095"
     networks:
       - shared-network
+
+volumes:
+  warehouse-keys:
 
 networks:
   shared-network:

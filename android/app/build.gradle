@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+// Signing key lives outside the repo: %USERPROFILE%\.anbar-android\keystore.properties
+// (storeFile=..., storePassword=..., keyAlias=..., keyPassword=...). Keep a backup: without the same key
+// a new APK will not install over the old one.
+def keyProps = new Properties()
+def keyFile = new File(System.getProperty("user.home"), ".anbar-android/keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
+android {
+    namespace 'ir.nansami.anbar'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ir.nansami.anbar'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        // First the local network, then the internet. Change here and rebuild if an address changes.
+        buildConfigField 'String', 'LAN_URL', '"http://172.16.2.154:9095"'
+        buildConfigField 'String', 'PUBLIC_URL', '"https://anbar.nansami.ir"'
+    }
+
+    buildFeatures { buildConfig true }
+
+    signingConfigs {
+        release {
+            if (keyFile.exists()) {
+                storeFile new File(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keyFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

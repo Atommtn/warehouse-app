@@ -17,3 +17,12 @@ appsettings.Development.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Android build output and signing secrets
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore
+keystore.properties

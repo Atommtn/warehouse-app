@@ -26,10 +26,30 @@ public class AuthService
         await using var db = await _factory.CreateDbContextAsync();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username && u.IsActive);
         if (user == null || !BCrypt.Net.BCrypt.Verify(password, user.PasswordHash)) return false;
+        await SignInAsync(db, user);
+        return true;
+    }
+
+    // "Remember me": the browser keeps an encrypted token (see App.razor). It holds the user id and a stamp of the
+    // password hash, so changing a password or deactivating the user signs out every remembered device.
+    public static string PasswordStamp(User user) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(user.PasswordHash)))[..16];
+
+    public async Task<bool> RestoreAsync(int userId, string stamp)
+    {
+        await using var db = await _factory.CreateDbContextAsync();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.IsActive);
+        if (user == null || PasswordStamp(user) != stamp) return false;
+        await SignInAsync(db, user);
+        return true;
+    }
+
+    private async Task SignInAsync(AppDbContext db, User user)
+    {
         CurrentUser = user;
         _allowedPages = user.Role==UserRole.Admin ? new HashSet<string>(PageAccess.Pages.Select(x=>x.Key),StringComparer.OrdinalIgnoreCase) :
             (await db.RolePagePermissions.Where(x=>x.Role==user.Role&&x.IsAllowed).Select(x=>x.PageKey).ToListAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        OnAuthChanged?.Invoke(); return true;
+        OnAuthChanged?.Invoke();
     }
     public bool CanAccess(string pageKey)=>IsAdmin||_allowedPages.Contains(pageKey);
     public void Logout() { CurrentUser = null; _allowedPages.Clear(); OnAuthChanged?.Invoke(); }

@@ -726,3 +726,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary); width: 1
 }
 .table-wrapper { overflow-x: auto; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
 .data-table td > .form-input { min-width: 120px; }
+
+/* ── Remember me / installed app ── */
+.login-remember { display: flex; align-items: center; gap: .5rem; font-size: .9rem; color: var(--text-muted); cursor: pointer; user-select: none; }
+.login-remember input { width: 18px; height: 18px; accent-color: var(--primary); }
+.login-restoring { text-align: center; color: var(--text-muted); }
+@supports (padding: env(safe-area-inset-top)) {
+  body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+}

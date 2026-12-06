@@ -148,3 +148,13 @@ WarehouseApp/
 ├── docker-compose.yml
 └── Program.cs
 ```
+
+## دسترسی از اینترنت و اپ اندروید
+
+- **آدرس اینترنتی:** `https://anbar.nansami.ir` (رکورد A در Cloudflare، حالت DNS only، به IP عمومی نانوایی).
+- **nginx:** کانفیگ جداگانه ندارد. `nginx-proxy` روی سرور از روی `VIRTUAL_HOST` در `docker-compose.yml` مسیر را می‌سازد و `nginx-letsencrypt` گواهی می‌گیرد. کافی است در `.env` سرور `PUBLIC_HOST` و `LETSENCRYPT_EMAIL` را بگذارید و deploy کنید.
+- **سلامت:** `/health` جواب `Healthy` می‌دهد.
+- **اپ اندروید:** سورس در `android/` است (WebView ساده، اول `http://172.16.2.154:9095` و اگر جواب نداد `https://anbar.nansami.ir`). فایل ساخته‌شده را در `wwwroot/app/anbar-sami.apk` بگذارید؛ از صفحهٔ `/app` دانلود می‌شود.
+  - ساخت: `cd android && gradlew assembleRelease` (روی کامپیوتر توسعه با Android SDK). خروجی: `android/app/build/outputs/apk/release/app-release.apk`.
+  - کلید امضا در `%USERPROFILE%\.anbar-android\` است و در git نیست. از آن نسخهٔ پشتیبان نگه دارید؛ بدون همین کلید نسخهٔ جدید روی قبلی نصب نمی‌شود.
+- **ورود:** «مرا به خاطر بسپار» ورود را ۳۰ روز روی همان مرورگر/گوشی نگه می‌دارد. عوض شدن رمز کاربر یا غیرفعال شدنش آن را باطل می‌کند.

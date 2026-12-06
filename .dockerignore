@@ -21,3 +21,6 @@ README.md
 *.log
 *.tmp
 
+
+# Android app source (the built APK lives in wwwroot/app)
+android

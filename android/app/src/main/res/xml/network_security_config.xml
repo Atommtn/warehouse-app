@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- The local server has no SSL; plain http is allowed only for this address. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">172.16.2.154</domain>
+    </domain-config>
+</network-security-config>

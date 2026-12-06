@@ -169,6 +169,9 @@ deploy() {
     header "Deployment completed"
     compose ps
     log "Open the application at http://SERVER_IP:$APP_PORT"
+    if [[ -f "$SCRIPT_DIR/.env" ]] && grep -qE "^PUBLIC_HOST=.+" "$SCRIPT_DIR/.env"; then
+        log "Internet address: https://$(grep -E "^PUBLIC_HOST=" "$SCRIPT_DIR/.env" | tail -1 | cut -d= -f2-)"
+    fi
 }
 
 command_name="${1:-deploy}"
